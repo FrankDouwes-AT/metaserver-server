@@ -5,7 +5,9 @@
   "description": "Myth II metaserver: userd, rooms, room link, game search, binary web-admin socket and a JSON API. Node built-ins only at runtime.",
   "license": "MIT",
   "main": "dist/index.js",
-  "engines": { "node": ">=26" },
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "build": "tsc",
     "test": "tsx scripts/run-tests.ts",
@@ -22,8 +24,8 @@
     "start:webadmin": "node --env-file-if-exists=.env dist/webadmin/cli.js"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2"
   }
 }
