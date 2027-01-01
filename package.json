@@ -1,0 +1,29 @@
+{
+  "name": "metaserver-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Myth II metaserver: userd, rooms, room link, game search, binary web-admin socket and a JSON API. Node built-ins only at runtime.",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsx scripts/run-tests.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "dev:client": "tsx --env-file-if-exists=.env src/client/testClient.ts",
+    "webadmin": "tsx --env-file-if-exists=.env src/webadmin/cli.ts",
+    "db:setup": "tsx --env-file-if-exists=.env scripts/dbSetup.ts",
+    "db:seed": "tsx --env-file-if-exists=.env scripts/seedDatabase.ts",
+    "password-key:generate": "tsx scripts/generatePasswordKey.ts",
+    "password-key:rotate": "tsx --env-file-if-exists=.env src/auth/passwordKeyCli.ts rotate",
+    "password-key:decrypt": "tsx --env-file-if-exists=.env src/auth/passwordKeyCli.ts decrypt",
+    "start": "node --env-file-if-exists=.env dist/index.js",
+    "start:client": "node --env-file-if-exists=.env dist/client/testClient.js",
+    "start:webadmin": "node --env-file-if-exists=.env dist/webadmin/cli.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

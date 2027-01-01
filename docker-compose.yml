@@ -1,0 +1,37 @@
+# The game server. The web (a separate repo) runs as its own service and talks to the JSON API (API_PORT) with
+# API_TOKEN; both open the same SQLite file under /data (DATABASE_PATH), each creating only its own tables.
+#
+# Published: the player login port and the room player ports - the game clients connect to those directly.
+# NOT published: the room-link (6323), binary web-admin (6322) and game-search (7980) ports; they stay inside the
+# container. The API (6330) is published on the host's loopback (API_BIND) and needs API_HOST=0.0.0.0 inside the container.
+name: metaserver
+
+services:
+  metaserver:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      METASERVER_DATA_DIR: /data
+      # Docker starts the process again after it exits, so the API may offer a restart (src/process/serverControl.ts).
+      METASERVER_SUPERVISED: "true"
+      # A leak ends as a Node heap OOM (logged, exit, restart) before the kernel's OOM killer picks a process.
+      NODE_OPTIONS: --max-old-space-size=700
+    ports:
+      # The container listens on the same ports it advertises to clients, so host and container ports must match.
+      - "${USERD_PORT:-6321}:${USERD_PORT:-6321}"
+      # Room player ports: ROOM_BASE_PORT + room id, room ids 0-29.
+      - "${ROOM_PORTS:-6335-6364}:${ROOM_PORTS:-6335-6364}"
+      # The JSON API, on the host's loopback unless API_BIND names a private address (a website on another Droplet).
+      # Never a public one: the firewall must not allow this port from the internet.
+      - "${API_BIND:-127.0.0.1}:${API_PORT:-6330}:${API_PORT:-6330}"
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR in .env}:/data
+    # Shown by `docker compose ps` only: compose doesn't restart an unhealthy container, the watchdog and the
+    # self-check inside the process do (src/process/).
+    healthcheck:
+      test: ["CMD", "node", "dist/process/healthCheck.js"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
