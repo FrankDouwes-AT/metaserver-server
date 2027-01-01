@@ -8,7 +8,16 @@ export function loginPolicyFromConfig(env: NodeJS.ProcessEnv): LoginPolicy {
   return {
     loginsClosed: env.LOGINS_CLOSED === 'true',
     allowGuests: env.ALLOW_GUESTS !== 'false',
+    disabledGames: disabledGamesFromConfig(env.DISABLED_GAMES),
   };
+}
+
+/** DISABLED_GAMES: a comma- or space-separated list of MYTH1, MYTH2, MYTH3 (case ignored). Unset = every game is open. */
+export function disabledGamesFromConfig(raw: string | undefined): GameName[] {
+  const names = (raw ?? '').split(/[\s,]+/).filter(Boolean).map((name) => name.toUpperCase());
+  const unknown = names.filter((name) => !(GAME_NAMES as readonly string[]).includes(name));
+  if (unknown.length) throw new Error(`DISABLED_GAMES must list ${GAME_NAMES.join(', ')}, got: ${unknown.join(', ')}`);
+  return GAME_NAMES.filter((game) => names.includes(game));
 }
 
 /** The MINIMUM_VERSION_MYTH1 / _MYTH2 / _MYTH3 variables that are set. Each must be a

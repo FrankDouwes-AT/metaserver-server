@@ -60,7 +60,7 @@ import {
 } from '../protocol/roomProtocol';
 import { deriveSessionKey, generateDhKeyPair } from '../protocol/sessionEncryption';
 import { debugLog } from '../debug';
-import { ClientState, PacketType, ListVerb, ServerMessageCode, type LoginPolicy } from '../types';
+import { ClientState, PacketType, ListVerb, ServerMessageCode, type LoginPolicy, type GameName } from '../types';
 import type { PlayerRecord, RawPacket, ListenerErrorHandler } from '../types';
 import { watchListenerErrors } from '../net/listenerErrors';
 
@@ -126,6 +126,11 @@ export class UserServer {
   private releasePending(conn: ClientConnection): void {
     this.pendingReleases.get(conn)?.();
     this.pendingReleases.delete(conn);
+  }
+
+  /** The games switched off by DISABLED_GAMES. */
+  get disabledGames(): readonly GameName[] {
+    return this.policy.disabledGames ?? [];
   }
 
   /** The actual bound port - only meaningful after listen()'s callback has fired. Matches
@@ -253,6 +258,11 @@ export class UserServer {
     conn.applicationType = applicationType;
     conn.game = gameNameForApplicationType(applicationType) ?? 'MYTH2';
     conn.countryCode = login.countryCode;
+    if (this.disabledGames.includes(conn.game)) {
+      console.log(`[conn ${conn.id}] rejecting login "${login.username}": ${conn.game} is disabled`);
+      this.fail(conn, ServerMessageCode.LoginFailedGamesNotAllowed);
+      return;
+    }
     // handle_login_packet (users_new/main.c:1071-1072) cuts the login to 15 before looking it
     // up and keeps that as client->username; the guest check uses the name as sent.
     conn.username = truncateLogin(login.username);

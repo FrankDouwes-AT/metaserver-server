@@ -23,6 +23,7 @@ export function registerStatusRoutes(router: Router): void {
         players,
         supervised: serverControl.supervised,
         lastRerankAt: db.lastRerankAt,
+        disabledGames: [...userServer.disabledGames],
       },
     };
   });

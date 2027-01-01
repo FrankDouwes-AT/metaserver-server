@@ -7,12 +7,13 @@ import type { Router } from '../router';
 
 export function registerChatRoutes(router: Router): void {
   /** { playerId, game, roomId }: the account enters the room as a site member. */
-  router.post('/chat/join', ({ body }, { db, webRooms }) => {
+  router.post('/chat/join', ({ body }, { db, webRooms, userServer }) => {
     const input = bodyObject(body);
     const player = db.players.findById(intField(input, 'playerId', { min: 1 })!);
     if (!player) throw new ApiError(404, 'no such player');
     const game = gameName(input.game);
     if (!game) throw new ApiError(400, `game must be one of ${GAME_NAMES.join(', ')}`);
+    if (userServer.disabledGames.includes(game)) return { status: 403, body: { ok: false, reason: 'that game is not available yet' } };
     const result = webRooms.join(player, game, intField(input, 'roomId', { min: 0 })!);
     return { status: result.ok ? 200 : 403, body: result };
   });
@@ -44,12 +45,12 @@ export function registerChatRoutes(router: Router): void {
   });
 
   /** The rooms the account may join with ?game=. */
-  router.get('/chat/rooms', ({ query }, { db, webRooms }) => {
+  router.get('/chat/rooms', ({ query }, { db, webRooms, userServer }) => {
     const player = db.players.findById(Number(query.get('playerId')));
     if (!player) throw new ApiError(404, 'no such player');
     const game = gameName(query.get('game'));
     if (!game) throw new ApiError(400, `game must be one of ${GAME_NAMES.join(', ')}`);
-    return { body: { rooms: webRooms.availableRooms(player, game) } };
+    return { body: { rooms: userServer.disabledGames.includes(game) ? [] : webRooms.availableRooms(player, game) } };
   });
 
   /** ?playerId=: the SSE stream of the member's room; ends when the web goes away or the member leaves. */

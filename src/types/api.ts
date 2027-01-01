@@ -54,6 +54,8 @@ export interface ApiStatus {
   supervised: boolean;
   /** When the last rerank pass finished (unix seconds), 0 before the first. */
   lastRerankAt: number;
+  /** Games switched off with DISABLED_GAMES; a website shows them as not yet available. */
+  disabledGames: GameName[];
 }
 
 // --- the API server's internals (api/) -------------------------------------------------------

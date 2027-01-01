@@ -176,6 +176,8 @@ export interface LoginPolicy {
   loginsClosed: boolean;
   /** `false` rejects guest logins with LoginFailedGuestsNotAllowed. */
   allowGuests: boolean;
+  /** Games nobody can log in as (DISABLED_GAMES): LoginFailedGamesNotAllowed, and no web chat for them. */
+  disabledGames?: readonly GameName[];
 }
 
 /** A game a client can log in as (login_data.application, `MYTH` being MYTH2). */
