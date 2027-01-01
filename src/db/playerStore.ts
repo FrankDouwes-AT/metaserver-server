@@ -330,20 +330,20 @@ export class PlayerStore {
     return row && leaderboardRow(row);
   }
 
-  /** Everyone a /players table lists in one game and bucket (-1 = the ranked total: everyone with a set; a game type: those who played it),
+  /** Everyone a /players table lists in one game and bucket (-1 = the ranked total: every account, zeros without a set; any other: those who played it),
    * unsorted. One join instead of all(): no buddies, opponents or other games' scores are read (the public /players page). */
   rankingEntries(game: GameName, bucket: number): RankingEntry[] {
     const rows = prepared(this.db,
-      `SELECT s.*, r.rank AS caste, p.login AS p_login, p.name AS p_name, p.icon_index AS p_icon, p.is_admin AS p_admin,
+      `SELECT s.*, p.id AS p_id, r.rank AS caste, p.login AS p_login, p.name AS p_name, p.icon_index AS p_icon, p.is_admin AS p_admin,
          p.primary_color_red AS p_red, p.primary_color_green AS p_green, p.primary_color_blue AS p_blue, p.primary_color_flags AS p_flags,
          p.secondary_color_red AS q_red, p.secondary_color_green AS q_green, p.secondary_color_blue AS q_blue, p.secondary_color_flags AS q_flags
-       FROM player_scores s
-       JOIN players p ON p.id = s.player_id
-       JOIN player_scores r ON r.player_id = s.player_id AND r.game = s.game AND r.bucket = ?
-       WHERE s.game = ? AND s.bucket = ? AND (s.bucket = ? OR s.games_played > 0)`,
-    ).all(RANKED_BUCKET, game, bucket, RANKED_BUCKET) as unknown as Record<string, number | string>[];
+       FROM players p
+       LEFT JOIN player_scores s ON s.player_id = p.id AND s.game = ? AND s.bucket = ?
+       LEFT JOIN player_scores r ON r.player_id = p.id AND r.game = ? AND r.bucket = ?
+       WHERE ? = ? OR s.games_played > 0`,
+    ).all(game, bucket, game, RANKED_BUCKET, bucket, RANKED_BUCKET) as unknown as Record<string, number | string | null>[];
     return rows.map((row) => ({
-      id: Number(row.player_id),
+      id: Number(row.p_id),
       name: String(row.p_login),
       playerName: String(row.p_name),
       caste: Number(row.caste),
@@ -351,6 +351,7 @@ export class PlayerStore {
       color: { red: Number(row.p_red), green: Number(row.p_green), blue: Number(row.p_blue), flags: Number(row.p_flags) },
       secondary: { red: Number(row.q_red), green: Number(row.q_green), blue: Number(row.q_blue), flags: Number(row.q_flags) },
       admin: Number(row.p_admin) !== 0,
+      // No set: the joined columns are NULL, read as 0.
       score: columnsToScoreDatum('', row),
     }));
   }

@@ -11,6 +11,7 @@ import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { openDatabase } from '../../../src/db/database';
+import { createScoreDatum } from '../../../src/db/factories';
 import { PlayerStore } from '../../../src/db/playerStore';
 import { roomListPlayerOf } from '../../../src/rooms/availability';
 import { ensureScoreSet, gamesWithScores, scoreSetFor } from '../../../src/db/scoreSets';
@@ -171,6 +172,28 @@ test('countWithScores: how many players have a set for each game', () => {
   assert.equal(store.countWithScores('MYTH1'), 1);
   assert.equal(store.countWithScores('MYTH2'), 2);
   assert.equal(store.countWithScores('MYTH3'), 0);
+});
+
+test('rankingEntries: the ranked total lists every account, one without a set as unranked zeros; the other buckets only who played', () => {
+  const store = new PlayerStore(memoryDb(), TEST_PASSWORD_KEY);
+  const played = store.create('alice', 'pw');
+  const never = store.create('gizmo', 'pw');
+  const set = ensureScoreSet(played, 'MYTH2', 1);
+  Object.assign(set.rankedScore, { gamesPlayed: 2, wins: 2, points: 40, rank: 3 });
+  set.rankedScoresByGameType[0]!.gamesPlayed = 2;
+  store.update(played);
+
+  const total = store.rankingEntries('MYTH2', -1);
+  assert.deepEqual(total.map((e) => e.id).sort(), [played.playerId, never.playerId]);
+  const alice = total.find((e) => e.id === played.playerId)!;
+  assert.deepEqual([alice.score.points, alice.score.gamesPlayed, alice.score.numericalRank, alice.caste], [40, 2, 1, 3]);
+  const gizmo = total.find((e) => e.id === never.playerId)!;
+  assert.equal(gizmo.name, 'gizmo');
+  assert.equal(gizmo.caste, 0);
+  assert.deepEqual(gizmo.score, createScoreDatum());
+
+  assert.deepEqual(store.rankingEntries('MYTH2', 0).map((e) => e.id), [played.playerId]);
+  assert.deepEqual(gamesWithScores(store.findById(never.playerId)!), [], 'listing an account gives it no set');
 });
 
 test('updateRanks: writes only rank, numerical rank and highest rank, so a score changed meanwhile survives', () => {
