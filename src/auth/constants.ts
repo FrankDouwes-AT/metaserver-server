@@ -2,6 +2,7 @@
  * Constants from common/authentication.h.
  */
 
+import { EncryptionType } from '../types';
 import type { LoginPolicy } from '../types';
 
 export const MAXIMUM_SALT_SIZE = 16;
@@ -17,6 +18,16 @@ export const TIME_IN_DAYS = 24 * TIME_IN_HOURS;
 export const AUTHENTICATION_EXPIRATION_TIME = 2 * TIME_IN_DAYS;
 
 export const NUMBER_OF_ENCRYPTION_TYPES = 3; // Plaintext, Simple, Md5 (ENABLE_MD5_SUPPORT build)
+
+/** DEVIATION (hardening, not in the original): the lowest password scheme the server will ever challenge with,
+ * whatever the client declares as its maximum (determineAuthenticationType). The original - and this port until the
+ * 2027-01-02 audit (F2) - honoured a client that asked for Plaintext, which puts the account password on the wire in
+ * the clear (the game ports are not behind TLS, and the "_MYTHDEV" session scramble is not real encryption). The
+ * shipped Myth II 1.8.5 client supports MD5 (ENABLE_MD5_SUPPORT) and answers whichever scheme the challenge names, so
+ * an MD5 floor is invisible to it; only a pre-MD5 client that declared a lower maximum is affected, and such a client
+ * has no business sending a cleartext password to a public server. Relax this to Plaintext (via the override argument
+ * of determineAuthenticationType) only to support a legacy client on a trusted network. */
+export const MINIMUM_AUTHENTICATION_TYPE: EncryptionType = EncryptionType.Md5;
 
 // MAXIMUM_BAD_LOGIN_ATTEMPTS from users_new/main.c - one failed password attempt disconnects.
 export const MAXIMUM_BAD_LOGIN_ATTEMPTS = 1;

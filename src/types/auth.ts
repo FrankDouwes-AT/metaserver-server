@@ -62,6 +62,15 @@ export interface LoadedPasswordKey {
   file?: string;
 }
 
+/** Where the token-signing secret came from (auth/tokenSecret.ts); `generated` means a new key file was just written
+ * next to the database. */
+export interface LoadedTokenSecret {
+  secret: Buffer;
+  source: 'env' | 'file' | 'generated';
+  /** The key file read or written; undefined for `env`. */
+  file?: string;
+}
+
 /** auth/passwordKeyCommand.ts: what `password-key rotate|decrypt` runs against. */
 export interface PasswordKeyCommandOptions {
   env: NodeJS.ProcessEnv;

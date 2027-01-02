@@ -85,6 +85,9 @@ export class UserServer {
   constructor(
     private readonly requestedPort: number,
     private readonly db: DbContext,
+    /** Signs the authentication tokens this server issues (auth/token.ts); every room must verify with the same
+     * secret (auth/tokenSecret.ts). */
+    private readonly tokenSecret: Buffer,
     /** ADVERTISED_HOST, parsed - see net/advertisedHost.ts. Unset = each client's own
      * interface address. */
     private readonly advertisedHost?: number,
@@ -353,7 +356,7 @@ export class UserServer {
 
     conn.userId = player.playerId;
     const tokenFlags = (conn.isDemo ? TOKEN_FLAG_DEMO : 0) | (player.isAdmin || player.isBungieEmployee ? TOKEN_FLAG_ALLOW_ALL_ROOMS : 0);
-    conn.token = generateAuthenticationToken(conn.host, player.playerId, Math.floor(Date.now() / 1000) + AUTHENTICATION_EXPIRATION_TIME, tokenFlags, conn.game);
+    conn.token = generateAuthenticationToken(conn.host, player.playerId, Math.floor(Date.now() / 1000) + AUTHENTICATION_EXPIRATION_TIME, this.tokenSecret, tokenFlags, conn.game);
 
     // login_user (users_new/main.c:3832) reports first_time = (last_login_time == 0), and a
     // first login forces reset_player_data (:1204-1209): a brand-new account adopts the

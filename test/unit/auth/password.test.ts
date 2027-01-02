@@ -117,10 +117,15 @@ test('determineAuthenticationType: clamps to the highest supported type', () => 
   assert.equal(determineAuthenticationType(EncryptionType.Md5), EncryptionType.Md5);
 });
 
-test('determineAuthenticationType: downgrades Simple to Plaintext (Simple was never implemented)', () => {
-  assert.equal(determineAuthenticationType(EncryptionType.Simple), EncryptionType.Plaintext);
+test('determineAuthenticationType: never drops below the MD5 floor, whatever the client declares (F2 - no plaintext password on the wire)', () => {
+  // The shipped client answers the scheme the challenge names, so challenging MD5 is transparent to it.
+  assert.equal(determineAuthenticationType(EncryptionType.Plaintext), EncryptionType.Md5);
+  assert.equal(determineAuthenticationType(EncryptionType.Simple), EncryptionType.Md5);
+  assert.equal(determineAuthenticationType(0), EncryptionType.Md5);
 });
 
-test('determineAuthenticationType: a client can request/degrade to plaintext at will', () => {
-  assert.equal(determineAuthenticationType(EncryptionType.Plaintext), EncryptionType.Plaintext);
+test('determineAuthenticationType: the floor can be relaxed to support a legacy plaintext-only client (downgrading Simple to Plaintext, which was never implemented)', () => {
+  assert.equal(determineAuthenticationType(EncryptionType.Plaintext, EncryptionType.Plaintext), EncryptionType.Plaintext);
+  assert.equal(determineAuthenticationType(EncryptionType.Simple, EncryptionType.Plaintext), EncryptionType.Plaintext);
+  assert.equal(determineAuthenticationType(EncryptionType.Md5, EncryptionType.Plaintext), EncryptionType.Md5);
 });

@@ -53,7 +53,7 @@ test('a room registering after the minimum was set gets it from userd; a token f
       await roomLinkBarrier(watcher);
 
       const bob = userd.db.players.create('bob', 'pw');
-      const stale = generateAuthenticationToken(0x7f000001, bob.playerId, Math.floor(Date.now() / 1000) + 3600, 0, 'MYTH2');
+      const stale = generateAuthenticationToken(0x7f000001, bob.playerId, Math.floor(Date.now() / 1000) + 3600, userd.tokenSecret, 0, 'MYTH2');
       await assert.rejects(joinRoom(room.playerPort, stale, 'bob'), tooOld);
       await assert.rejects(joinRoom(room.playerPort, withApplicationVersion(stale, 69999), 'bob'), tooOld);
       (await joinRoom(room.playerPort, withApplicationVersion(stale, 70000), 'bob')).client.end();

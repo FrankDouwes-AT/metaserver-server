@@ -822,7 +822,7 @@ export class RoomServer {
     }
 
     // While capturing traffic the token isn't pinned to its address (trafficCapture.ts).
-    const payload = authenticateToken(captureTokenHost(token, conn.host), Math.floor(Date.now() / 1000), token);
+    const payload = authenticateToken(captureTokenHost(token, conn.host), Math.floor(Date.now() / 1000), token, this.options.tokenSecret);
     if (!payload) {
       console.log(`[room ${this.roomId}] conn ${conn.id} rejected: invalid/expired authentication token`);
       conn.send(PacketType.ServerMessage, encodeServerMessageData(ServerMessageCode.LoginFailedBadUserOrPassword));

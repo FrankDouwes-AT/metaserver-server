@@ -164,6 +164,9 @@ export interface RoomServerOptions {
   userdHost: string;
   userdRoomPort: number;
   roomPassword: string;
+  /** Verifies the authentication token a client presents at room login (auth/token.ts). Must be the same secret userd
+   * signs with (auth/tokenSecret.ts), or every real-account login is rejected. */
+  tokenSecret: Buffer;
   maximumPlayers: number;
   /** Optional - if omitted, this room never registers hosted games with the game-search
    * daemon. Both must be set together to enable it. */
@@ -192,10 +195,10 @@ export interface RoomServerOptions {
   filmsDir?: string;
 }
 
-/** `roomPassword`, `playerHost` and `filmsDir` are handed to every RoomServer as-is;
+/** `roomPassword`, `tokenSecret`, `playerHost` and `filmsDir` are handed to every RoomServer as-is;
  * `maximumPlayers` is the default for a room without its own. */
 export interface LiveRoomManagerOptions
-  extends Pick<RoomServerOptions, 'roomPassword' | 'playerHost' | 'filmsDir'>, Partial<Pick<RoomServerOptions, 'maximumPlayers'>> {
+  extends Pick<RoomServerOptions, 'roomPassword' | 'tokenSecret' | 'playerHost' | 'filmsDir'>, Partial<Pick<RoomServerOptions, 'maximumPlayers'>> {
   roomLinkServer: RoomLinkServer;
   /** Optional - see RoomServerOptions.gameSearchPort. */
   gameSearchServer?: GameSearchServer;

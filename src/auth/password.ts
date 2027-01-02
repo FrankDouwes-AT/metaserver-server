@@ -9,14 +9,18 @@
 
 import { createHash } from 'crypto';
 import { EncryptionType } from '../types';
-import { EXTENDED_MAXIMUM_ENCRYPTED_PASSWORD_SIZE, MAXIMUM_SALT_SIZE, NUMBER_OF_ENCRYPTION_TYPES } from './constants';
+import { EXTENDED_MAXIMUM_ENCRYPTED_PASSWORD_SIZE, MAXIMUM_SALT_SIZE, MINIMUM_AUTHENTICATION_TYPE, NUMBER_OF_ENCRYPTION_TYPES } from './constants';
 
-/** determine_authentication_type_for_login(): the server trusts the client's own declared
- * maximum and just clamps it - a client can request/degrade to plaintext at will. Simple is
- * downgraded to Plaintext since it was never implemented (see encryptPassword() below). */
-export function determineAuthenticationType(clientMaxAuthentication: number): EncryptionType {
+/** determine_authentication_type_for_login(): clamps the client's declared maximum to the strongest scheme both sides
+ * support, downgrading Simple to Plaintext since it was never implemented (see encryptPassword() below). DEVIATION
+ * (F2, see MINIMUM_AUTHENTICATION_TYPE): the result is then raised to at least `minimumType`, so the server never
+ * issues a weaker (plaintext) challenge than the floor even if the client asks for one. With the default floor (MD5)
+ * the shipped client is unaffected - it answers whatever the challenge names - while a plaintext password can no
+ * longer be coaxed onto the wire. */
+export function determineAuthenticationType(clientMaxAuthentication: number, minimumType: EncryptionType = MINIMUM_AUTHENTICATION_TYPE): EncryptionType {
   const clamped = Math.min(clientMaxAuthentication, NUMBER_OF_ENCRYPTION_TYPES - 1) as EncryptionType;
-  return clamped === EncryptionType.Simple ? EncryptionType.Plaintext : clamped;
+  const supported = clamped === EncryptionType.Simple ? EncryptionType.Plaintext : clamped;
+  return Math.max(supported, minimumType) as EncryptionType;
 }
 
 /**

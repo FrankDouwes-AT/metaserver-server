@@ -21,6 +21,7 @@ import { WebRoomGateway } from './webadmin/webRooms';
 import { loginPolicyFromConfig, minimumVersionsFromConfig } from './auth/loginPolicy';
 import { roomListPolicyFromConfig } from './rooms/roomDefaults';
 import { loadPasswordKey } from './auth/passwordKey';
+import { loadTokenSecret } from './auth/tokenSecret';
 import { PASSWORD_ENCRYPTION_ENABLED } from './auth/constants';
 import { consumeCrashRecord } from './process/crashRecord';
 import { ServerControl } from './process/serverControl';
@@ -88,6 +89,14 @@ export function startMetaserver(options: StartMetaserverOptions = {}): Metaserve
     }
   }
 
+  // The secret authentication tokens are signed with (auth/tokenSecret.ts): userd signs, every room verifies, so a
+  // client can't forge a token naming another account. A bad secret stops startup.
+  const TOKEN_SECRET = loadTokenSecret(process.env, dataDir);
+  if (TOKEN_SECRET.source === 'generated') console.warn(`Generated a new authentication-token secret at ${TOKEN_SECRET.file}`);
+  if (!process.env.AUTH_TOKEN_SECRET && !process.env.AUTH_TOKEN_SECRET_FILE) {
+    console.warn(`AUTH_TOKEN_SECRET is not set: the token-signing secret is read from ${TOKEN_SECRET.file}, next to the database`);
+  }
+
   const db = new DbContext({
     databaseFile: process.env.DATABASE_PATH?.trim() || join(dataDir, 'metaserver.db'),
     passwordKey: PASSWORD_KEY?.key,
@@ -96,7 +105,7 @@ export function startMetaserver(options: StartMetaserverOptions = {}): Metaserve
   if (db.encryptedSecretCount > 0) console.log(`Encrypted ${db.encryptedSecretCount} stored passwords (password key ${PASSWORD_KEY!.key.id})`);
 
   db.minimumVersions.seed(minimumVersionsFromConfig(process.env));
-  const userServer = new UserServer(USERD_PORT, db, ADVERTISED_HOST, loginPolicyFromConfig(process.env));
+  const userServer = new UserServer(USERD_PORT, db, TOKEN_SECRET.secret, ADVERTISED_HOST, loginPolicyFromConfig(process.env));
   const roomLinkServer = new RoomLinkServer(USERD_ROOM_PORT, db, ROOM_PASSWORD, undefined, TRUSTED_NETWORKS);
   const gameSearchServer = new GameSearchServer(GAME_SEARCH_PORT, db.events.gameListener(), TRUSTED_NETWORKS);
   // Starts every room from db.roomsList in-process, connecting back to this same process's
@@ -104,6 +113,7 @@ export function startMetaserver(options: StartMetaserverOptions = {}): Metaserve
   const liveRooms = new LiveRoomManager({
     roomLinkServer,
     roomPassword: ROOM_PASSWORD,
+    tokenSecret: TOKEN_SECRET.secret,
     gameSearchServer,
     basePort: ROOM_BASE_PORT,
     maximumPlayers: process.env.MAXIMUM_PLAYERS_PER_ROOM ? Number(process.env.MAXIMUM_PLAYERS_PER_ROOM) : undefined,
