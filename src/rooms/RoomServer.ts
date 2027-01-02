@@ -108,7 +108,8 @@ import { captureTokenHost } from '../trafficCapture';
 import { buildFilmFile, declaredFilmHeaderSize, randomFilmTagId } from './filmFile';
 import { dedupeFilms, saveFilmInBackground } from './filmStore';
 import { GameClassification, ListVerb, GameSearchPacketType, GsTriState, PacketType, PlayerMode, PlayerQueryType, RoomClientState, RoomLinkPacketType, ServerMessageCode } from '../types';
-import type { ChatMessageData, FilmGameNames, GameListEntry, GameName, GameRecord, MinimumApplicationVersions, PlayerListEntry, RawPacket, RoomServerOptions, WebMemberJoin } from '../types';
+import type { ChatMessageData, FilmGameNames, GameListEntry, GameName, GameRecord, LiveGame, MinimumApplicationVersions, PlayerListEntry, RawPacket, RoomServerOptions, WebGameState, WebMemberJoin } from '../types';
+import { toWebGame } from './webTransport';
 import type { WebTransport } from './webTransport';
 
 // ping_client (room_new/server_code.c:523-541): DELAY_BEFORE_PINGING and
@@ -598,6 +599,16 @@ export class RoomServer {
   /** Whether the accept-time cap (maximumPlayers + ROOM_PLAYER_LIMIT_SLOP) is reached. */
   get isFull(): boolean {
     return this.connections.size >= this.options.maximumPlayers + ROOM_PLAYER_LIMIT_SLOP;
+  }
+
+  /** The games hosted here right now, as the site shows them (GET /games/live). */
+  liveGames(): LiveGame[] {
+    return [...this.games.values()].map((game) => ({
+      ...toWebGame(toGameListEntry(game), game.game === 'MYTH2'),
+      ...webGameState(game),
+      roomId: this.roomId,
+      game: game.game,
+    }));
   }
 
   /** Whether the account is in the room with a game client (not as a site member). */
@@ -1720,7 +1731,7 @@ export class RoomServer {
   /** Tells the site members what a game-list entry doesn't carry: started, ranked and the roster (not in the original,
    * a game client is told none of it). */
   private pushWebGameState(game: GameRecord): void {
-    const state = { started: game.startedAt !== null, ranked: game.ranked, playerIds: [...game.playerIds] };
+    const state = webGameState(game);
     for (const transport of this.webTransports.values()) transport.applyGameState(game.gameId, state);
   }
 
@@ -1761,6 +1772,11 @@ export class RoomServer {
       client.send(PacketType.Keepalive);
     }
   }
+}
+
+/** What a game-list entry doesn't say: started, ranked and the roster. */
+function webGameState(game: GameRecord): WebGameState {
+  return { started: game.startedAt !== null, ranked: game.ranked, playerIds: [...game.playerIds] };
 }
 
 function toGameListEntry(game: GameRecord): GameListEntry {

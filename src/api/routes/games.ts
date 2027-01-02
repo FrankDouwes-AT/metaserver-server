@@ -1,6 +1,7 @@
 /** Scored game routes: lists (newest first, or after an id for catching up on events), one game with its reports, a player's games and the roster-game results the web derives tournament standings from. */
 
 import { GAME_NAMES } from '../../protocol/constants';
+import { isDemoRoom } from '../../rooms/demoRooms';
 import { ApiError, gameName, pathInt, queryInt } from '../router';
 import type { Router } from '../router';
 
@@ -19,6 +20,11 @@ export function registerGameRoutes(router: Router): void {
     }
     return { body: { games: db.scoredGames.recent(limit, game) } };
   });
+
+  /** The games hosted right now, waiting or being played, in every running room but the demo ones; by room, then age. */
+  router.get('/games/live', (_request, { db, liveRooms }) => ({
+    body: { games: db.roomsList.filter((entry) => !isDemoRoom(entry.roomId)).flatMap((entry) => liveRooms.get(entry.roomId)?.liveGames() ?? []) },
+  }));
 
   router.get('/games/count', (_request, { db }) => ({ body: { games: db.scoredGames.count() } }));
 

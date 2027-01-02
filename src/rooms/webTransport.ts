@@ -239,7 +239,8 @@ function toWebPlayer(entry: PlayerListEntry): WebRoomPlayer {
   };
 }
 
-function toWebGame(game: GameListEntry, namesGameType: boolean): WebRoomGame {
+/** A game-list entry as the site reads it. */
+export function toWebGame(game: GameListEntry, namesGameType: boolean): WebRoomGame {
   const { gameName, mapName, scoring } = decodeGameDescription(game.gameData);
   const limitTicks = decodeGameTimeLimit(game.gameData);
   return {

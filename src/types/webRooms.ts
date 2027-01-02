@@ -56,6 +56,12 @@ export interface WebGameState {
 /** A game with what the list entry and the state say. */
 export interface WebRoomGameCard extends WebRoomGame, WebGameState {}
 
+/** A game hosted in some room right now, waiting or being played (GET /games/live): the card, and where it is. */
+export interface LiveGame extends WebRoomGameCard {
+  roomId: number;
+  game: GameName;
+}
+
 /** One chat line. */
 export interface WebChatLine {
   /** The sender. */

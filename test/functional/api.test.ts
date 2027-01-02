@@ -6,8 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { waitUntil, withUserd, withUserdRoom } from '../helpers/testHarness';
-import { login } from '../helpers/flows';
+import { hostGame, joinAs, login, roomLinkBarrier } from '../helpers/flows';
 import { createScoreSet } from '../../src/db/scoreSets';
+import { encodeStartGameData } from '../../src/protocol/roomProtocol';
+import { PacketType } from '../../src/types';
 import { api } from '../helpers/apiClient';
 import type { TestUserd } from '../helpers/testHarness';
 
@@ -296,4 +298,39 @@ test('reset-scores zeroes a player\'s and an order\'s score sets, for one game o
     assert.equal((await api(userd, 'POST', `/orders/${order.orderId}/reset-scores`, { actor: 'admin' })).status, 200);
     assert.equal(userd.db.orders.findById(order.orderId)!.scores.MYTH2!.rankedScore.points, 0);
     assert.equal((await api(userd, 'POST', '/players/999/reset-scores', {})).status, 404);
+  }));
+
+test('games/live: a hosted game with its room, map, host and roster; started once it starts; gone once removed; never a demo room\'s', () =>
+  withUserd({ roomsList: ROOMS }, async (userd) => {
+    await api(userd, 'POST', '/rooms', { roomId: 20, applicationNames: ['MYTH2'] });
+    const live = async () => (await api(userd, 'GET', '/games/live')).json.games;
+    assert.deepEqual(await live(), []);
+    await waitUntil(() => (userd.liveRooms.get(20)?.playerPort ?? 0) > 0);
+    const alice = await joinAs(userd, userd.liveRooms.get(20)!.playerPort, 'alice');
+    try {
+      const gameId = await hostGame(alice, [alice.playerId]);
+      const [game, ...rest] = await live();
+      assert.equal(rest.length, 0);
+      assert.equal(game.gameId, gameId);
+      assert.equal(game.roomId, 20);
+      assert.equal(game.game, 'MYTH2');
+      assert.equal(game.name, 'test game');
+      assert.equal(game.mapName, 'test map');
+      assert.equal(game.hostPlayerId, alice.playerId);
+      assert.deepEqual(game.playerIds, [alice.playerId]);
+      assert.equal(game.started, false);
+
+      alice.client.send(PacketType.StartGame, encodeStartGameData({ gameTimeInSeconds: 600 }));
+      await roomLinkBarrier(alice);
+      const [started] = await live();
+      assert.equal(started.started, true);
+      assert.ok(started.secondsRemaining > 590 && started.secondsRemaining <= 600);
+
+      alice.client.send(PacketType.RemoveGame, Buffer.alloc(0));
+      await roomLinkBarrier(alice);
+      assert.deepEqual(await live(), []);
+    } finally {
+      alice.client.end();
+      alice.userdClient.end();
+    }
   }));

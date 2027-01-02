@@ -86,6 +86,7 @@ To rotate the key, generate a new one, change it in both places and restart the 
 | Method and path | Body / query | Response |
 |---|---|---|
 | `GET /games` | `?limit(max 500)&game&roomId&ref&afterId` | `{ games }`. Without `afterId`: newest first. With `afterId`: games after that id, oldest first, for catching up on `game.scored` events |
+| `GET /games/live` | | `{ games: [{ roomId, gameId, game, name, mapName, scoringName, hostPlayerId, playerIds, maximumPlayers, maximumTeams, timeLimitSeconds, secondsRemaining, started, ranked }] }`: the games hosted right now, waiting or being played (demo rooms left out) |
 | `GET /games/count` | | `{ games }` |
 | `GET /games/:id` | | `{ game, results }` |
 | `GET /games/:id/report` | | `{ reports, teams, players }` (the agreeing reports behind the game) |
