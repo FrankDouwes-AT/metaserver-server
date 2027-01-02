@@ -21,7 +21,7 @@ import {
 } from '../../src/protocol/packets';
 import { decodeMythPlayerAppearance, decodeSetPlayerDataFromMetaserverData, encodeMythPlayerAppearance } from '../../src/protocol/roomProtocol';
 import { LOGIN_RESET_PLAYER_DATA_FLAG } from '../../src/protocol/constants';
-import { PacketType, ListVerb, ServerMessageCode } from '../../src/types';
+import { EncryptionType, PacketType, ListVerb, ServerMessageCode } from '../../src/types';
 import { myth2 } from '../helpers/scores';
 
 test('guest login succeeds with userId 0 and order -1, and a guest token of its game (MYTH2 for the default application) and client version', async () => {
@@ -48,6 +48,42 @@ test('a real account can log in with the correct password (MD5 challenge by defa
     userd.db.players.create('alice', 'hunter2');
     const { userId, client } = await login(userd.userServer.port, { username: 'alice', password: 'hunter2' });
     assert.equal(userId, 1);
+    client.end();
+  });
+});
+
+test('a real account that declares a plaintext maximum is still challenged with MD5 (F2 - the server never puts the password on the wire in the clear) and logs in', async () => {
+  await withUserd({}, async (userd) => {
+    userd.db.players.create('bob', 'hunter2');
+
+    const client = await ProtocolClient.connect(userd.userServer.port);
+    client.send(
+      PacketType.Login,
+      encodeLoginData({
+        metaserverVersion: METASERVER_PACKET_VERSION,
+        platformType: 0,
+        flags: 0,
+        userId: 0,
+        maxAuthentication: 0, // "I can only do plaintext" - ignored; the server still challenges MD5
+        playerDataSize: 0,
+        application: 'MYTH2',
+        buildDate: 'Jan  1 2026',
+        buildTime: '00:00:00',
+        username: 'bob',
+        playerData: Buffer.alloc(0),
+        countryCode: 0,
+      }),
+    );
+
+    const challenge = decodePasswordChallengeData((await client.waitFor(PacketType.PasswordChallenge)).body);
+    assert.equal(challenge.authenticationType, EncryptionType.Md5, 'the challenge must be MD5, not the plaintext the client asked for');
+
+    // A real client answers whatever the challenge names; do the same and the login completes.
+    const encryptedPassword = encryptPassword('hunter2', challenge.salt, challenge.authenticationType);
+    client.send(PacketType.PasswordResponse, encodePasswordResponseData({ encryptedPassword }));
+    await client.waitFor(PacketType.SendVersions);
+    client.send(PacketType.VersionControl, encodeVersionControlData({ platformType: 0, applicationVersion: 1, patchNumber: MINIMUM_PATCH_VERSION_REQUIRED, bnupdateVersion: 0 }));
+    assert.equal(decodeUserSuccessfulLoginData((await client.waitFor(PacketType.UserSuccessfulLogin)).body).userId, 1);
     client.end();
   });
 });

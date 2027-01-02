@@ -97,6 +97,7 @@ export class LiveRoomManager {
       userdHost: '127.0.0.1',
       userdRoomPort: this.options.roomLinkServer.port,
       roomPassword: this.options.roomPassword,
+      tokenSecret: this.options.tokenSecret,
       maximumPlayers: this.maximumPlayersFor(entry),
       gameSearchHost: this.options.gameSearchServer ? '127.0.0.1' : undefined,
       gameSearchPort: this.options.gameSearchServer?.port,

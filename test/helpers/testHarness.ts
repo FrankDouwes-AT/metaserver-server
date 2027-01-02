@@ -24,6 +24,7 @@ import { RoomServer } from '../../src/rooms/RoomServer';
 import { parseRoomsList } from '../../src/rooms/roomsList';
 import type { Ipv4Subnet, LoginPolicy, RoomListPolicy, RoomServerOptions } from '../../src/types';
 import { TEST_PASSWORD_KEY } from './passwordKey';
+import { TOKEN_SECRET_SIZE } from '../../src/auth/tokenSecret';
 import { ServerControl } from '../../src/process/serverControl';
 
 // A small, varied default room directory - room 0 accepts any Myth app with no caste
@@ -38,6 +39,10 @@ import { ServerControl } from '../../src/process/serverControl';
  * in whichever test drew that port. A bind to 127.0.0.1 itself gets EADDRINUSE there instead,
  * so the OS never hands that port out. */
 export const TEST_LISTEN_HOST = '127.0.0.1';
+
+/** One fixed token-signing secret (auth/tokenSecret.ts) shared by every test userd and its rooms, and exposed on
+ * TestUserd.tokenSecret so a test that forges a token (e.g. the room-token regression tests) can sign it correctly. */
+export const TEST_TOKEN_SECRET = Buffer.alloc(TOKEN_SECRET_SIZE, 9);
 
 export const DEFAULT_ROOMS_LST = ['MYTH 0 0 0 -1 99 0', 'MYTH1|MYTH2 1 0 0 -1 99 0', 'MYTH3 2 5 0 3 10 0'].join('\n');
 
@@ -59,6 +64,8 @@ export interface TestUserd {
   gameSearchServer: GameSearchServer;
   liveRooms: LiveRoomManager;
   roomPassword: string;
+  /** The token-signing secret (auth/tokenSecret.ts) this userd and its rooms share - TEST_TOKEN_SECRET. */
+  tokenSecret: Buffer;
   dataDir: string;
   /** FILMS_DIR for this userd's rooms (rooms/filmStore.ts), inside its temp directory. */
   filmsDir: string;
@@ -122,7 +129,7 @@ export async function startTestUserd(options: StartTestUserdOptions = {}): Promi
   });
 
   const roomPassword = options.roomPassword ?? 'login';
-  const userServer = new UserServer(0, db, options.advertisedHost, options.loginPolicy);
+  const userServer = new UserServer(0, db, TEST_TOKEN_SECRET, options.advertisedHost, options.loginPolicy);
   const roomLinkServer = new RoomLinkServer(0, db, roomPassword, options.roomListUpdateIntervalMs);
   roomLinkServer.minimumRankedPlayers = options.minimumRankedPlayers ?? 2;
   const gameSearchServer = new GameSearchServer(0, db.events.gameListener());
@@ -132,7 +139,7 @@ export async function startTestUserd(options: StartTestUserdOptions = {}): Promi
   // the "register a new room" form's immediate-start behavior is exercised the same way it is
   // in production.
   const filmsDir = join(root, 'films');
-  const liveRooms = new LiveRoomManager({ roomLinkServer, roomPassword, gameSearchServer, basePort: options.roomBasePort, playerHost: TEST_LISTEN_HOST, filmsDir, maxPendingPerHost: options.roomMaxPendingPerHost, restartBaseMs: options.roomRestartBaseMs, restartMaxMs: options.roomRestartMaxMs });
+  const liveRooms = new LiveRoomManager({ roomLinkServer, roomPassword, tokenSecret: TEST_TOKEN_SECRET, gameSearchServer, basePort: options.roomBasePort, playerHost: TEST_LISTEN_HOST, filmsDir, maxPendingPerHost: options.roomMaxPendingPerHost, restartBaseMs: options.roomRestartBaseMs, restartMaxMs: options.roomRestartMaxMs });
   const webAdminServer = new WebAdminServer(0, db, roomLinkServer);
   const capturesDir = join(root, 'captures');
   const webRooms = new WebRoomGateway({ db, liveRooms, loginPolicy: options.loginPolicy ?? DEFAULT_LOGIN_POLICY, graceMs: options.webRoomGraceMs, recheckMs: options.webRoomRecheckMs, now: options.webRoomNow });
@@ -166,6 +173,7 @@ export async function startTestUserd(options: StartTestUserdOptions = {}): Promi
     gameSearchServer,
     liveRooms,
     roomPassword,
+    tokenSecret: TEST_TOKEN_SECRET,
     dataDir,
     filmsDir,
     capturesDir,
@@ -204,6 +212,7 @@ export async function startTestRoom(
     userdHost: '127.0.0.1',
     userdRoomPort: userd.roomLinkServer.port,
     roomPassword: userd.roomPassword,
+    tokenSecret: userd.tokenSecret,
     maximumPlayers,
     gameSearchHost: '127.0.0.1',
     gameSearchPort: userd.gameSearchServer.port,

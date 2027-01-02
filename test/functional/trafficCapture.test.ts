@@ -138,7 +138,7 @@ test('trafficCapture: a room accepts a login token issued to a different address
       const player = userd.db.players.create('elsewhere', 'pw');
       // 10.0.0.1, not the 127.0.0.1 this test connects from - normally rejected (see
       // test/unit/auth/token.test.ts's "different host" case).
-      const token = generateAuthenticationToken(0x0a000001, player.playerId, Math.floor(Date.now() / 1000) + 3600);
+      const token = generateAuthenticationToken(0x0a000001, player.playerId, Math.floor(Date.now() / 1000) + 3600, userd.tokenSecret);
       const joined = await joinRoom(room.playerPort, token, 'elsewhere');
       assert.equal(joined.playerId, player.playerId);
       joined.client.end();
